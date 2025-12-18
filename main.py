@@ -244,6 +244,35 @@ def show_users():
     print_info()
 
 
+def delete_user():
+    '''Deletes a user from the database.'''
+    clear_console()
+    print("""
+    ================================
+    Delete a user.
+    ================================
+    """)
+    unique_id = get_valid_input("\t>>> Enter unique ID of the user you want to delete:\t").upper().strip()
+    try:
+        cur.execute("SELECT * FROM users WHERE unique_id = ?", (unique_id,))
+        data = cur.fetchone()
+        if data:
+            name = data[2]
+            cur.execute("DELETE FROM users WHERE unique_id = ?", (unique_id,))
+            conn.commit()
+            print(f"\n\tUser [{name}] deleted successfully.\n")
+        else:
+            print(f"\n\tUser with unique id {unique_id} does not exist.\n")
+    except sqlite3.Error as e:
+        print(f"Database Error: {e}")
+
+    another = get_valid_input("Delete another user?\n>>> Enter 1 for Yes, 2 for No:\t", int)
+    if another == 1:
+        delete_user()
+    else:
+        time.sleep(1)
+        print_info()
+
 
 if __name__ == "__main__":
     try:
