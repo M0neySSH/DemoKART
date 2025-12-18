@@ -198,6 +198,51 @@ def register_user():
         print_info()
 
 
+def show_users():
+    '''Shows the users present in the database in a tabular form.'''
+    clear_console()
+    text = """
+    ================================
+    Show all users.
+    ================================
+    """
+    print(text)
+    try:
+        cur.execute("SELECT * FROM users")
+        users = cur.fetchall()
+        
+        if not users:
+            print("\tNo users found.")
+            input("\nPress Enter to return...")
+            print_info()
+            return
+
+        records_per_page = 5
+        pages = math.ceil(len(users) / records_per_page)
+        for page in range(1, pages + 1):
+            users_to_show = users[(page-1)*records_per_page: (page-1)*records_per_page+records_per_page]
+            print(f"\tPage {page} of {pages}\n\t----------------\n")
+            # Printing Header
+            print("\tID\tUnique ID\t\tName\t\tEmail\t\t\t\t    Phone\n")
+            for i in users_to_show:
+                print(f"\t{i[0]}\t{i[1]}\t\t{i[2]}\t\t{i[3]}\t\t\t    {i[4]}")
+            
+            print("\n\t----------------\n\n")
+            another = get_valid_input("1. Next Page\t2. Jump to Page 1\t3. Back to main screen\n>>> Select an option:\t", int)
+            if another == 1:
+                clear_console()
+                print(text)
+                continue
+            elif another == 2:
+                show_users()
+            elif another == 3:
+                break
+    except sqlite3.Error as e:
+        print(f"Database Error: {e}")
+        input("Press Enter...")
+    
+    print_info()
+
 
 
 if __name__ == "__main__":
