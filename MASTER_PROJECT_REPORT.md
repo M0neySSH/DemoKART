@@ -51,6 +51,14 @@ We utilized the **RAD Model** for this project.
 -   **Myth**: "A working program is sufficient."
 -   **Reality**: Without the documentation (this report) and testing (Unit 4), the program is essentially unmaintainable. DemoKART avoids the "Software Crisis" by implementing rigorous **Maintenance Documentation** (Unit 5).
 
+### 1.4 Measures, Metrics & Indicators
+We implemented **Automated Static Analysis** to measure the **Cyclomatic Complexity** of the source code.
+-   **Tool**: Custom Python Script (`tools/analyze_complexity.py`).
+-   **Results**:
+    -   Average Complexity: **~5.6** (Highly Maintainable).
+    -   Highest Complexity: `buy_items()` with score **15** (Candidate for Refactoring).
+    -   *See full report in `docs/METRICS.md`*.
+
 ---
 
 ## Unit 2: Software Requirement Analysis

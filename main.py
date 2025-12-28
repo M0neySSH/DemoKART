@@ -1,8 +1,17 @@
 import sqlite3
+import re
 from pathlib import Path
 from datetime import datetime
 import time, os, string, random, math
-import pyqrcode # pip install pyqrcode pypng
+import pyqrcode # pip install pyqrcode pypng rich
+from rich.console import Console
+from rich.table import Table
+from rich.panel import Panel
+from rich.prompt import Prompt, IntPrompt, FloatPrompt
+from rich import box
+from rich.align import Align
+
+console = Console()
 
 # ==============================================================================
 # DemoKART: A Pythonic Shopping Cart Application (RAD Prototype)
@@ -73,7 +82,7 @@ def generate_unique_id():
 
 def clear_console():
     '''Clear the console.'''
-    os.system('cls' if os.name == 'nt' else 'clear')
+    console.clear()
 
 
 def get_valid_input(prompt, type_=str):
@@ -81,52 +90,83 @@ def get_valid_input(prompt, type_=str):
     UNIT 5: Defensive Programming Helper.
     Handles user input exceptions to prevent crashes.
     """
+    prompt = f"[bold cyan]{prompt.strip()}[/]"
     while True:
         try:
-            value = input(prompt)
             if type_ == int:
-                return int(value)
+                return IntPrompt.ask(prompt)
             elif type_ == float:
-                return float(value)
-            return value.strip()
+                return FloatPrompt.ask(prompt)
+            return Prompt.ask(prompt)
         except ValueError:
-            print(f"\t>>> Invalid Input! Please enter a valid {type_.__name__}.")
+            console.print(f"[bold red]\t>>> Invalid Input! Please enter a valid {type_.__name__}.[/]")
+
+
+def get_valid_email(prompt):
+    """
+    UNIT 5: Defensive Programming - Email Validation.
+    Ensures email follows proper format (contains @ and domain).
+    """
+    prompt = f"[bold cyan]{prompt.strip()}[/]"
+    email_pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    while True:
+        email = Prompt.ask(prompt)
+        if re.match(email_pattern, email):
+            return email
+        console.print("[bold red]\t>>> Invalid Email! Please enter a valid email address (e.g., user@example.com).[/]")
+
+
+def get_valid_phone(prompt):
+    """
+    UNIT 5: Defensive Programming - Phone Number Validation.
+    Ensures phone number contains only digits (10 digits).
+    """
+    prompt = f"[bold cyan]{prompt.strip()}[/]"
+    while True:
+        phone = Prompt.ask(prompt)
+        # Remove any spaces or dashes for validation
+        cleaned_phone = phone.replace(' ', '').replace('-', '')
+        if cleaned_phone.isdigit() and len(cleaned_phone) == 10:
+            return cleaned_phone
+        console.print("[bold red]\t>>> Invalid Phone Number! Please enter exactly 10 digits (numbers only).[/]")
 
 
 def print_info():
     '''Prints the information about the application'''
     clear_console()
-    print("""
-    ********************************
-    **     WELCOME TO DemoKART    **
-    ********************************
-    **   - Dev: Maneesh Bisht     **    
-    ********************************
-
-    ================================
-    Select an option:
-    ================================
-    1. Register a new user.
-    2. Show all users.
-    3. Delete a user.
-    4. Add an item to the shop.
-    5. Delete an item from the shop.
-    6. Show all items from shop.
-    7. Update an item in the shop.
-    8. Buy items from the shop.
-    9. Show total sales.
-    10. Exit.
-    """)
+    
+    menu_text = """
+[bold green]1.[/] Register a new user
+[bold green]2.[/] Show all users
+[bold green]3.[/] Delete a user
+[bold green]4.[/] Add an item to the shop
+[bold green]5.[/] Delete an item from the shop
+[bold green]6.[/] Show all items from shop
+[bold green]7.[/] Update an item in the shop
+[bold green]8.[/] Buy items from the shop
+[bold green]9.[/] Show total sales
+[bold green]10.[/] Exit
+    """
+    
+    panel = Panel.fit(
+        menu_text,
+        title="[bold magenta]WELCOME TO DemoKART[/]",
+        subtitle="[italic cyan]Dev: Maneesh Bisht[/]",
+        border_style="blue",
+        padding=(1, 4)
+    )
+    console.print(Align.center(panel))
+    
     select_option()
 
 
 def select_option():
     '''Allows user to select an option and call the desired function.'''
     try:
-        option = get_valid_input('>>> Select an option [1-10]:\t', int)
+        option = get_valid_input('>>> Select an option [1-10]:', int)
         clear_console()
         if option > 10 or option < 1:
-            print("Invalid option. Try again.\n")
+            console.print("[bold red]Invalid option. Try again.[/]\n")
             time.sleep(1)
             clear_console()
             print_info()
@@ -162,15 +202,12 @@ def select_option():
 def register_user():
     '''Registers a user in the database.'''
     clear_console()
-    print("""
-    ================================
-    Register a new user.
-    ================================
-    """)
+
+    console.rule("[bold green]Register New User[/]")
     try:
         name = get_valid_input("\t>>> Name:\t")
-        email = get_valid_input("\t>>> Email:\t")
-        phone = get_valid_input("\t>>> Phone:\t")
+        email = get_valid_email("\t>>> Email:\t")
+        phone = get_valid_phone("\t>>> Phone:\t")
         address = get_valid_input("\t>>> Address:\t")
         unique_id = generate_unique_id()
         
@@ -186,7 +223,8 @@ def register_user():
             VALUES (?, ?, ?, ?, ?)
         """, (name, email, phone, address, unique_id))
         conn.commit()
-        print(f"\n\tUser registered successfully.\n\tUnique User ID:\t | {unique_id} | <-- You will need to provide this unique ID while shopping with us.\n")
+
+        console.print(Panel(f"User registered successfully.\nUnique User ID: [bold cyan]{unique_id}[/]\n(Save this ID for shopping)", title="Success", border_style="green"))
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
     
@@ -201,12 +239,7 @@ def register_user():
 def show_users():
     '''Shows the users present in the database in a tabular form.'''
     clear_console()
-    text = """
-    ================================
-    Show all users.
-    ================================
-    """
-    print(text)
+
     try:
         cur.execute("SELECT * FROM users")
         users = cur.fetchall()
@@ -221,17 +254,21 @@ def show_users():
         pages = math.ceil(len(users) / records_per_page)
         for page in range(1, pages + 1):
             users_to_show = users[(page-1)*records_per_page: (page-1)*records_per_page+records_per_page]
-            print(f"\tPage {page} of {pages}\n\t----------------\n")
-            # Printing Header
-            print("\tID\tUnique ID\t\tName\t\tEmail\t\t\t\t    Phone\n")
-            for i in users_to_show:
-                print(f"\t{i[0]}\t{i[1]}\t\t{i[2]}\t\t{i[3]}\t\t\t    {i[4]}")
+            table = Table(title=f"All Users (Page {page}/{pages})", box=box.ROUNDED)
+            table.add_column("ID", style="cyan", no_wrap=True)
+            table.add_column("Unique ID", style="magenta")
+            table.add_column("Name", style="green")
+            table.add_column("Email", style="blue")
+            table.add_column("Phone", style="yellow")
             
-            print("\n\t----------------\n\n")
+            for i in users_to_show:
+                table.add_row(str(i[0]), str(i[1]), str(i[2]), str(i[3]), str(i[4]))
+            
+            console.print(table)
             another = get_valid_input("1. Next Page\t2. Jump to Page 1\t3. Back to main screen\n>>> Select an option:\t", int)
             if another == 1:
                 clear_console()
-                print(text)
+
                 continue
             elif another == 2:
                 show_users()
@@ -247,11 +284,8 @@ def show_users():
 def delete_user():
     '''Deletes a user from the database.'''
     clear_console()
-    print("""
-    ================================
-    Delete a user.
-    ================================
-    """)
+
+    console.rule("[bold red]Delete User[/]")
     unique_id = get_valid_input("\t>>> Enter unique ID of the user you want to delete:\t").upper().strip()
     try:
         cur.execute("SELECT * FROM users WHERE unique_id = ?", (unique_id,))
@@ -260,9 +294,9 @@ def delete_user():
             name = data[2]
             cur.execute("DELETE FROM users WHERE unique_id = ?", (unique_id,))
             conn.commit()
-            print(f"\n\tUser [{name}] deleted successfully.\n")
+            console.print(f"\n[green]User [[bold]{name}[/]] deleted successfully.[/]\n")
         else:
-            print(f"\n\tUser with unique id {unique_id} does not exist.\n")
+            console.print(f"\n[bold red]User with unique id {unique_id} does not exist.[/]\n")
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
 
@@ -277,11 +311,8 @@ def delete_user():
 def add_item():
     '''Adds a new item for the shop to the database.'''
     clear_console()
-    print("""
-    ================================
-    Add an item to the shop.
-    ================================
-    """)
+
+    console.rule("[bold blue]Add Shop Item[/]")
     try:
         name = get_valid_input("\t>>> Name:\t").upper()
         price = get_valid_input("\t>>> Price:\t", float)
@@ -291,7 +322,8 @@ def add_item():
             VALUES (?, ?, ?)
         """, (name, price, quantity))
         conn.commit()
-        print(f"\n\tItem [{name}] added successfully.\n")
+
+        console.print(f"\n[green]Item [[bold]{name}[/]] added successfully.[/]\n")
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
 
@@ -306,11 +338,8 @@ def add_item():
 def delete_item():
     '''Deletes an item in the shop from the database.'''
     clear_console()
-    print("""
-    ================================
-    Delete an item from the shop.
-    ================================
-    """)
+
+    console.rule("[bold red]Delete Shop Item[/]")
     try:
         item_id = get_valid_input("\t>>> Enter ID of item you want to delete:\t", int)
         cur.execute("SELECT * FROM shop WHERE id = ?", (item_id,))
@@ -319,9 +348,9 @@ def delete_item():
             name = data[1]
             cur.execute("DELETE FROM shop WHERE id = ?", (item_id,))
             conn.commit()
-            print(f"\n\tItem [{name}] deleted successfully.\n")
+            console.print(f"\n[green]Item [[bold]{name}[/]] deleted successfully.[/]\n")
         else:
-            print(f"\n\tItem with id {item_id} does not exist.\n")
+            console.print(f"\n[bold red]Item with id {item_id} does not exist.[/]\n")
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
 
@@ -336,12 +365,7 @@ def delete_item():
 def show_items():
     '''Shows the items present in the shop from the database in a tabular form.'''
     clear_console()
-    text = """
-    ================================
-    Show all items.
-    ================================
-    """
-    print(text)
+
     try:
         cur.execute("SELECT * FROM shop")
         items = cur.fetchall()
@@ -356,17 +380,20 @@ def show_items():
         pages = math.ceil(len(items) / records_per_page)
         for page in range(1, pages + 1):
             items_to_show = items[(page-1)*records_per_page: (page-1)*records_per_page+records_per_page]
-            print(f"\tPage {page} of {pages}\n\t----------------\n")
-            # Printing Header
-            print("\tID\tName\t\t\tPrice\t\t\t\tQuantity\n")
-            for i in items_to_show:
-                print(f"\t{i[0]}\t{i[1]}\t\t\t{i[2]}\t\t\t\t{i[3]}")
+            table = Table(title=f"Shop Items (Page {page}/{pages})", box=box.ROUNDED)
+            table.add_column("ID", style="cyan", justify="right")
+            table.add_column("Name", style="bold white")
+            table.add_column("Price", style="green", justify="right")
+            table.add_column("Quantity", style="yellow", justify="right")
             
-            print("\n\t----------------\n\n")
+            for i in items_to_show:
+                table.add_row(str(i[0]), str(i[1]), f"${i[2]:.2f}", str(i[3]))
+
+            console.print(table)
             another = get_valid_input("1. Next Page\t2. Jump to Page 1\t3. Back to main screen\n>>> Select an option:\t", int)
             if another == 1:
                 clear_console()
-                print(text)
+
                 continue
             elif another == 2:
                 show_items()
@@ -382,11 +409,8 @@ def show_items():
 def update_item():
     '''Updates an item from shop in the database'''
     clear_console()
-    print("""
-    ================================
-    Update an item.
-    ================================
-    """)
+
+    console.rule("[bold orange3]Update Shop Item[/]")
     try:
         item_id = get_valid_input("\t>>> Enter ID of item you want to update:\t", int)
         cur.execute("SELECT * FROM shop WHERE id = ?", (item_id,))
@@ -402,9 +426,9 @@ def update_item():
                 WHERE id = ?
             """, (price, quantity, item_id))
             conn.commit()
-            print(f"\n\tItem [{name}] updated successfully.\n")
+            console.print(f"\n[green]Item [[bold]{name}[/]] updated successfully.[/]\n")
         else:
-            print(f"\n\tItem with id {item_id} does not exist.\n")
+            console.print(f"\n[bold red]Item with id {item_id} does not exist.[/]\n")
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
 
@@ -419,17 +443,13 @@ def update_item():
 def buy_items():
     '''Allows user to buy items from the shop and generates a receipt of the purchase and a qr code.'''
     clear_console()
-    print("""
-    ================================
-    Buy items from the shop.
-    ================================
-    """)
+    console.rule("[bold green]Buy Items[/]")
     cart = {}
     try:
         unique_id = get_valid_input("\t>>> Enter unique ID of the user:\t").upper()
         cur.execute("SELECT * FROM users WHERE unique_id = ?", (unique_id,))
         if not cur.fetchone():
-            print(f"\n\tUser with unique id [{unique_id}] does not exist.\n")
+            console.print(f"[bold red]\n\tUser with unique id [{unique_id}] does not exist.[/]\n")
             time.sleep(1)
             print_info()
         else:
@@ -441,9 +461,16 @@ def buy_items():
             print(f"\n\tUser [{name}] selected.\n")
             cur.execute("SELECT * FROM shop")
             items = cur.fetchall()
-            print("\tID\tName\t\t\tPrice\t\t\t\tQuantity\n")
+            
+            table = Table(title="Available Items", box=box.ROUNDED)
+            table.add_column("ID", style="cyan", justify="right")
+            table.add_column("Name", style="bold white")
+            table.add_column("Price", style="green", justify="right")
+            table.add_column("Quantity", style="yellow", justify="right")
+            
             for i in items:
-                print(f"\t{i[0]}\t{i[1]}\t\t\t{i[2]}\t\t\t\t{i[3]}")
+                table.add_row(str(i[0]), i[1], f"${i[2]:.2f}", str(i[3]))
+            console.print(table)
 
             stop = False
             while not stop:
@@ -478,22 +505,48 @@ def buy_items():
                 
             if cart:
                 purchaseTime = datetime.now()
-                receipt = f"""
-                PySHOP - Your Pythonic SHOP
-                Receipt for user [{unique_id}]: {username}\n\tAddress: {address}\n\n"""
-                total = 0       
-                for item, qty in cart.items():
-                    total += qty[0] * qty[1]
-                    receipt += f"\tItem: {item} | Quantity: {qty[1]} | Price: {qty[0] * qty[1]}\n"
-                receipt += f"\n\tGRAND TOTAL: {total}  |  TIME OF PURCHASE: {purchaseTime}"
-                cur.execute("""INSERT INTO receipt (buyer_name, secret_id, date, total, description) VALUES (?, ?, ?, ?, ?)""", (username, unique_id, purchaseTime, total, receipt))
+                
+                receipt_table = Table(box=box.SIMPLE, show_header=True)
+                receipt_table.add_column("Item", style="cyan")
+                receipt_table.add_column("Qty", justify="right")
+                receipt_table.add_column("Price", justify="right")
+                receipt_table.add_column("Total", justify="right", style="bold green")
+
+                total = 0.0
+                receipt_str_qr = f"PySHOP Receipt\nUser: {username} ({unique_id})\nDate: {purchaseTime}\n"
+                
+                for item_name, details in cart.items():
+                    # details = [price, qty]
+                    price = details[0]
+                    qty = details[1]
+                    line_total = price * qty
+                    total += line_total
+                    receipt_table.add_row(item_name, str(qty), f"${price:.2f}", f"${line_total:.2f}")
+                    receipt_str_qr += f"{item_name} x{qty} = {line_total}\n"
+                
+                receipt_table.add_row("TOTAL", "", "", f"${total:.2f}", style="bold")
+                receipt_str_qr += f"Grand Total: {total}"
+                
+                # DB Storage
+                # Reconstruct string for DB description if needed or just use qr string
+                cur.execute("""INSERT INTO receipt (buyer_name, secret_id, date, total, description) VALUES (?, ?, ?, ?, ?)""", (username, unique_id, purchaseTime, total, receipt_str_qr))
                 conn.commit()
+                
                 clear_console()
-                print(receipt)
-                print(f"\n\tPlease pay [{total}] and collect your items.\n\tTHANK YOU FOR SHOPPING WITH US :D\n\tYou can also scan the qr code to get your receipt.")
+                
+                panel = Panel(
+                    receipt_table,
+                    title=f"Receipt for [bold]{username}[/]",
+                    subtitle=f"[dim]{purchaseTime.strftime('%Y-%m-%d %H:%M')}[/]",
+                    border_style="green"
+                )
+                console.print(Align.center(panel))
+                console.print(f"\n[bold]Please pay [green]${total:.2f}[/green] and collect your items.[/]")
+                console.print("[italic]THANK YOU FOR SHOPPING WITH US :D[/italic]")
+                console.print("Scanning QR code...", style="dim")
                 
                 try:
-                    code = pyqrcode.create(receipt)
+                    code = pyqrcode.create(receipt_str_qr)
                     # Ensuring directory exists just in case
                     if not os.path.exists(current_path):
                         os.makedirs(current_path)
@@ -501,40 +554,43 @@ def buy_items():
                 except Exception as e:
                     print(f"Warning: Could not generate QR Code: {e}")
 
-                input("Press Enter to continue...")
+                console.input("[bold]Press Enter to continue...[/]")
                 print_info()
             else:
-                print("\n\tCart is empty. Transaction cancelled.")
+                console.print(Panel("Cart is empty. Transaction cancelled.", border_style="red"))
                 time.sleep(2)
                 print_info()
 
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
-        input("Press Enter to restart...")
+        console.input("[bold red]Press Enter to restart...[/]")
         print_info()
 
 
 def show_sales():
     '''Shows the total sales of the PySHOP.'''
     clear_console()
-    print("""
-    ================================
-    Show sales.
-    ================================
-    """)
+
+    console.rule("[bold magenta]Sales History[/]")
     try:
         cur.execute("SELECT * FROM receipt")
         data = cur.fetchall()
         if data:
-            print("\tID\tBuyer Name\t\tDate\t\t\t\tTotal\n")
+            table = Table(title="Sales Records", box=box.ROUNDED)
+            table.add_column("ID", style="cyan", justify="right")
+            table.add_column("Buyer Name", style="bold white")
+            table.add_column("Date", style="blue")
+            table.add_column("Total", style="green", justify="right")
+
             for i in data:
-                print(f"\t{i[0]}\t{i[1]}\t\t{i[3]}\t\t\t\t{i[4]}\n")
+                table.add_row(str(i[0]), str(i[1]), str(i[3]), f"${i[4]:.2f}")
+            console.print(table)
         else:
-            print("\n\tNo sales yet.\n")
+            console.print(Panel("[yellow]No sales yet.[/]", title="Info", border_style="yellow"))
     except sqlite3.Error as e:
         print(f"Database Error: {e}")
         
-    input("\n\tPress ENTER to go back to main screen...")
+    console.input("[bold]Press ENTER to go back to main screen...[/]")
     print_info()
 
 
@@ -542,6 +598,6 @@ if __name__ == "__main__":
     try:
         print_info()
     except KeyboardInterrupt:
-        print("\n\nExiting Program safely. Goodbye!")
+        console.print("\n\n[bold green]Exiting Program safely. Goodbye![/]")
         conn.close()
         exit()

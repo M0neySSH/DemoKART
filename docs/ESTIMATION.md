@@ -4,15 +4,16 @@
 Using **Basic COCOMO** for an "Organic" mode project (small team, known environment).
 
 **Metrics**:
--   Lines of Code (LOC): ~430
--   KLOC: 0.43
+-   Lines of Code (LOC): ~574 (Main Application)
+-   Total Project LOC: ~616 (including tools/tests)
+-   KLOC: 0.574
 
 **Effort ($E$)**:
 $$ E = a(KLOC)^b $$
 For Organic: $a=2.4, b=1.05$
-$$ E = 2.4 * (0.43)^{1.05} \approx 1.0 \text{ Person-Months} $$
+$$ E = 2.4 * (0.574)^{1.05} \approx 1.35 \text{ Person-Months} $$
 
-*Note: Since this is a micro-project, COCOMO overestimates. Real effort is ~4 hours.*
+*Note: This estimation reflects the growing complexity. Real effort remains ~4-6 hours due to RAD efficiency.*
 
 ## 2. Software Maintenance
 -   **Corrective**: Fixing bugs (e.g., Input Validation added in v2).
@@ -21,4 +22,3 @@ $$ E = 2.4 * (0.43)^{1.05} \approx 1.0 \text{ Person-Months} $$
 
 ## 3. Configuration Management
 -   **Version Control**: Git.
--   **Change Control**: All changes approved via Implementation Plan.
